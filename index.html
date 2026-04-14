@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIVE 442 | Tool 2 — PM2.5 Emissions Reduction Design</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@300;400;600&display=swap');
+
+  :root {
+    --burn:    #C55A11;
+    --burn-lt: #FCE4D6;
+    --mech:    #2E5E1E;
+    --mech-lt: #E2EFDA;
+    --navy:    #1F3864;
+    --blue:    #2E5090;
+    --gold:    #E8A020;
+    --danger:  #C0392B;
+    --safe:    #27AE60;
+    --bg:      #F7F5F0;
+    --card:    #FFFFFF;
+    --border:  #D4CFC8;
+    --text:    #1A1A1A;
+    --muted:   #6B6560;
+    --naaqs:   35;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 2rem 2.5rem 1.5rem;
+    border-bottom: 4px solid var(--gold);
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      -45deg, transparent, transparent 40px,
+      rgba(255,255,255,0.015) 40px, rgba(255,255,255,0.015) 80px);
+    pointer-events: none;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.25rem;
+  }
+  header .subtitle {
+    font-size: 0.9rem;
+    color: #B8C8E8;
+    font-weight: 300;
+  }
+  .badge-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.12);
+    color: #D0DDEE;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+
+  /* ── Layout ── */
+  .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; gap: 0; margin-bottom: 1.5rem;
+    border-bottom: 2px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab-btn {
+    font-family: 'Source Sans 3', sans-serif;
+    font-size: 0.85rem; font-weight: 600;
+    padding: 0.65rem 1.2rem;
+    border: none; background: none; cursor: pointer;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .tab-btn:hover { color: var(--navy); }
+  .tab-btn.active { color: var(--navy); border-bottom-color: var(--gold); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem; font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--border);
+  }
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 0.75rem; margin-top: 1.25rem;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  /* ── Input Grid ── */
+  .input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .input-group { display: flex; flex-direction: column; gap: 0.25rem; }
+  .input-group label {
+    font-size: 0.8rem; font-weight: 600; color: var(--muted);
+  }
+  .input-group .unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: var(--muted);
+    margin-top: 0.1rem;
+  }
+  .dual-input {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;
+  }
+  .dual-input input { text-align: center; }
+  .alt-label {
+    font-size: 0.65rem; font-weight: 700;
+    text-align: center; padding: 0.1rem;
+    border-radius: 3px; margin-bottom: 0.1rem;
+  }
+  .alt-a-label { background: var(--burn-lt); color: var(--burn); }
+  .alt-b-label { background: var(--mech-lt); color: var(--mech); }
+
+  input[type=range] { width: 100%; accent-color: var(--navy); cursor: pointer; }
+  input[type=number], input[type=text], select {
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    background: #F0EEE8;
+    color: var(--text);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  input[type=number]:focus, select:focus {
+    outline: none; border-color: var(--navy);
+    background: #fff;
+  }
+  .input-alt-a { background: #FEF4EE !important; border-color: #E8B090 !important; }
+  .input-alt-b { background: #EEF6EA !important; border-color: #8EBE7A !important; }
+
+  /* ── Results ── */
+  .results-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .result-card {
+    border-radius: 8px; padding: 1rem 1.25rem;
+    border: 2px solid;
+  }
+  .result-card.alt-a {
+    background: var(--burn-lt); border-color: var(--burn);
+  }
+  .result-card.alt-b {
+    background: var(--mech-lt); border-color: var(--mech);
+  }
+  .result-card h3 {
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; margin-bottom: 0.75rem;
+  }
+  .result-card.alt-a h3 { color: var(--burn); }
+  .result-card.alt-b h3 { color: var(--mech); }
+  .big-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.4rem; font-weight: 700; line-height: 1;
+    margin-bottom: 0.2rem;
+  }
+  .big-num.danger { color: var(--danger); }
+  .big-num.safe   { color: var(--safe);   }
+  .big-num.warn   { color: var(--gold);   }
+  .result-unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: var(--muted);
+  }
+  .status-pill {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem; font-weight: 500;
+    padding: 0.2rem 0.55rem;
+    border-radius: 99px; margin-top: 0.4rem;
+  }
+  .pill-danger { background: #FDECEA; color: var(--danger); border: 1px solid #E8A090; }
+  .pill-safe   { background: #E8F8EE; color: var(--safe);   border: 1px solid #8ECA8E; }
+  .pill-warn   { background: #FEF9E0; color: #A07000;        border: 1px solid #E8C840; }
+  .result-sub  { font-size: 0.78rem; color: var(--muted); margin-top: 0.4rem; }
+
+  /* ── NAAQS bar ── */
+  .naaqs-bar-wrap { margin-top: 1rem; }
+  .naaqs-bar-label {
+    display: flex; justify-content: space-between;
+    font-size: 0.75rem; color: var(--muted); margin-bottom: 0.3rem;
+  }
+  .naaqs-bar-track {
+    height: 12px; background: #E8E4DC;
+    border-radius: 6px; overflow: visible;
+    position: relative;
+  }
+  .naaqs-bar-fill {
+    height: 100%; border-radius: 6px;
+    transition: width 0.4s ease, background 0.4s;
+    max-width: 100%;
+  }
+  .naaqs-marker {
+    position: absolute; top: -4px; bottom: -4px;
+    width: 2px; background: var(--danger);
+    border-radius: 1px;
+  }
+  .naaqs-marker::after {
+    content: 'NAAQS 35';
+    position: absolute; top: -18px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem; color: var(--danger);
+    white-space: nowrap;
+  }
+
+  /* ── Distance table ── */
+  table {
+    width: 100%; border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  th {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #fff;
+    background: var(--navy); padding: 0.5rem 0.75rem;
+    text-align: right;
+  }
+  th:first-child { text-align: left; }
+  td {
+    padding: 0.45rem 0.75rem; text-align: right;
+    border-bottom: 1px solid var(--border);
+    font-family: 'DM Mono', monospace; font-size: 0.8rem;
+  }
+  td:first-child {
+    text-align: left; font-family: 'Source Sans 3', sans-serif;
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #F7F5F0; }
+  tr.lsc-row td { background: #FEF3D0 !important; font-weight: 700; }
+  .exceed-cell { color: var(--danger); font-weight: 700; }
+  .safe-cell   { color: var(--safe); }
+
+  /* ── MCDA ── */
+  .mcda-grid {
+    display: grid;
+    grid-template-columns: 2fr 0.5fr 1fr 1fr;
+    gap: 0; border: 1px solid var(--border); border-radius: 8px;
+    overflow: hidden;
+  }
+  .mcda-hdr {
+    background: var(--navy); color: #fff;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 0.5rem 0.75rem; text-align: center;
+  }
+  .mcda-hdr:first-child { text-align: left; }
+  .mcda-hdr.burn { background: var(--burn); }
+  .mcda-hdr.mech { background: var(--mech); }
+  .mcda-cell {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.82rem;
+    display: flex; align-items: center;
+  }
+  .mcda-cell.crit { font-weight: 600; color: var(--navy); }
+  .mcda-cell.score {
+    justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 0.9rem; font-weight: 500;
+  }
+  .mcda-cell.burn-score { background: var(--burn-lt); }
+  .mcda-cell.mech-score { background: var(--mech-lt); }
+  .mcda-total {
+    background: var(--navy); color: #fff;
+    font-weight: 700; font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+  }
+  .mcda-total.burn { background: var(--burn); }
+  .mcda-total.mech { background: var(--mech); }
+  .star-bar { display: flex; gap: 2px; }
+  .star { font-size: 0.75rem; }
+
+  /* ── Wind sensitivity chart ── */
+  .wind-chart { position: relative; height: 180px; margin-top: 0.5rem; }
+  canvas { width: 100% !important; }
+
+  /* ── Recommendation banner ── */
+  .rec-banner {
+    border-radius: 8px; padding: 1.25rem 1.5rem;
+    margin-top: 1rem;
+    border-left: 5px solid;
+  }
+  .rec-banner.mech { background: var(--mech-lt); border-color: var(--mech); }
+  .rec-banner.burn { background: var(--burn-lt); border-color: var(--burn); }
+  .rec-banner h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem; font-weight: 700; margin-bottom: 0.35rem;
+  }
+  .rec-banner.mech h3 { color: var(--mech); }
+  .rec-banner.burn h3 { color: var(--burn); }
+  .rec-banner p { font-size: 0.85rem; color: var(--muted); }
+
+  /* ── Formula box ── */
+  .formula-box {
+    background: #1A1A2E; color: #A8D8A8;
+    font-family: 'DM Mono', monospace; font-size: 0.78rem;
+    padding: 0.75rem 1rem; border-radius: 6px;
+    line-height: 1.8; margin: 0.75rem 0;
+  }
+  .formula-box span { color: #FFD080; }
+
+  /* ── Scenario info box ── */
+  .scenario-info {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .info-item { background: #F0EEE8; border-radius: 6px; padding: 0.6rem 0.85rem; }
+  .info-item .info-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.07em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 0.2rem;
+  }
+  .info-item .info-val { font-size: 0.85rem; font-weight: 600; color: var(--navy); }
+
+  @media (max-width: 680px) {
+    .input-grid, .results-grid, .scenario-info { grid-template-columns: 1fr; }
+    .mcda-grid { grid-template-columns: 1.5fr 0.4fr 0.8fr 0.8fr; }
+    header h1 { font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PM2.5 Emissions Reduction Design Tool</h1>
+  <p class="subtitle">CIVE 442 | Tool 2 &nbsp;—&nbsp; Prescribed Burn vs. Mechanical Thinning &nbsp;|&nbsp; Lory State Park → CSU Campus</p>
+  <div class="badge-row">
+    <span class="badge">Gaussian Plume Model</span>
+    <span class="badge">Source: Lory State Park, CO</span>
+    <span class="badge">Receptor: Lory Student Center (LSC)</span>
+    <span class="badge">Pollutant: PM2.5</span>
+    <span class="badge">NAAQS 24-hr: 35 µg/m³</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('inputs')">⚙ Inputs</button>
+    <button class="tab-btn" onclick="showTab('results')">📊 Results</button>
+    <button class="tab-btn" onclick="showTab('sensitivity')">📈 Sensitivity</button>
+    <button class="tab-btn" onclick="showTab('mcda')">⚖ MCDA</button>
+    <button class="tab-btn" onclick="showTab('model')">📐 Model Notes</button>
+  </div>
+
+  <!-- ══ TAB: INPUTS ══ -->
+  <div id="tab-inputs" class="tab-panel active">
+
+    <div class="scenario-info">
+      <div class="info-item">
+        <div class="info-label">Emissions Source</div>
+        <div class="info-val">Lory State Park — Soldier Canyon / Horsetooth area</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Receptor (Point of Interest)</div>
+        <div class="info-val">Lory Student Center, CSU Campus (~10 km east)</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Source Coordinates</div>
+        <div class="info-val">40.568°N, 105.195°W</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Receptor Coordinates</div>
+        <div class="info-val">40.575°N, 105.084°W</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Source Geometry & Meteorology</div>
+      <div class="input-grid">
+        <div class="input-group">
+          <label>Distance — Source to LSC (m)</label>
+          <input type="number" id="x_dist" value="10000" min="500" max="30000" step="100" oninput="recalc()">
+          <span class="unit">straight-line, Lory SP → Lory Student Center</span>
+        </div>
+        <div class="input-group">
+          <label>Wind Speed — u (m/s)</label>
+          <input type="range" id="wind_u" min="0.5" max="10" step="0.5" value="3" oninput="recalc(); document.getElementById('wind_u_val').textContent=this.value">
+          <span class="unit">Prevailing WSW &nbsp;|&nbsp; Current: <b id="wind_u_val">3.0</b> m/s</span>
+        </div>
+        <div class="input-group">
+          <label>Pasquill Stability Class</label>
+          <select id="stab_class" onchange="recalc()">
+            <option value="A">A — Very unstable (strong sun)</option>
+            <option value="B">B — Unstable</option>
+            <option value="C" selected>C — Slightly unstable (daytime, typical)</option>
+            <option value="D">D — Neutral (overcast / night)</option>
+            <option value="E">E — Slightly stable</option>
+            <option value="F">F — Stable (clear night)</option>
+          </select>
+          <span class="unit">Pasquill-Gifford class — affects σy, σz</span>
+        </div>
+        <div class="input-group">
+          <label>Stack / Plume Height (m)</label>
+          <div class="dual-input">
+            <div>
+              <div class="alt-label alt-a-label">ALT A — BURN</div>
+              <input type="number" id="H_A" value="50" min="0" max="500" class="input-alt-a" oninput="recalc()">
+            </div>
+            <div>
+              <div class="alt-label alt-b-label">ALT B — MECH</div>
+              <input type="number" id="H_B" value="2" min="0" max="50" class="input-alt-b" oninput="recalc()">
+            </div>
+          </div>
+          <span class="unit">Burn plume lofts ~50 m; diesel exhaust ~2 m</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Alt A — Prescribed Burn Parameters</div>
+      <div class="input-grid">
+        <div class="input-group">
+          <label>Treatment Area (ha)</label>
+          <input type="number" id="area" value="200" min="10" max="2000" class="input-alt-a" oninput="recalc()">
+          <span class="unit">Hectares in Lory SP treatment zone</span>
+        </div>
+        <div class="input-group">
+          <label>Fuel Loading (Mg/ha)</label>
+          <input type="number" id="fuel_load" value="20" min="5" max="60" step="1" class="input-alt-a" oninput="recalc()">
+          <span class="unit">Typical Rocky Mtn ponderosa pine: 15–25 Mg/ha</span>
+        </div>
+        <div class="input-group">
+          <label>PM2.5 Emission Factor (g/kg fuel)</label>
+          <input type="number" id="EF_A" value="8.5" min="1" max="30" step="0.5" class="input-alt-a" oninput="recalc()">
+          <span class="unit">EPA AP-42 §13.1 — western ponderosa pine</span>
+        </div>
+        <div class="input-group">
+          <label>Combustion Fraction</label>
+          <input type="number" id="CF" value="0.85" min="0.1" max="1.0" step="0.05" class="input-alt-a" oninput="recalc()">
+          <span class="unit">Fraction of fuel consumed (0.80–0.90 typical)</span>
+        </div>
+        <div class="input-group">
+          <label>Burn Duration (hours)</label>
+          <input type="number" id="burn_hrs" value="8" min="1" max="24" step="1" class="input-alt-a" oninput="recalc()">
+          <span class="unit">Active daytime burn window</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Alt B — Mechanical Thinning Parameters</div>
+      <div class="input-grid">
+        <div class="input-group">
+          <label>Number of Masticators</label>
+          <input type="number" id="n_eq" value="3" min="1" max="20" class="input-alt-b" oninput="recalc()">
+          <span class="unit">Units operating simultaneously</span>
+        </div>
+        <div class="input-group">
+          <label>Diesel Consumption (L/hr/unit)</label>
+          <input type="number" id="d_u" value="20" min="5" max="80" step="1" class="input-alt-b" oninput="recalc()">
+          <span class="unit">Per masticator unit</span>
+        </div>
+        <div class="input-group">
+          <label>Diesel PM2.5 EF (g/L)</label>
+          <input type="number" id="EF_B" value="0.15" min="0.01" max="1.0" step="0.01" class="input-alt-b" oninput="recalc()">
+          <span class="unit">EPA NONROAD Tier 4 — off-road diesel</span>
+        </div>
+        <div class="input-group">
+          <label>Treatment Duration (days)</label>
+          <input type="number" id="treat_days" value="90" min="1" max="365" class="input-alt-b" oninput="recalc()">
+          <span class="unit">Total active treatment days across season</span>
+        </div>
+        <div class="input-group">
+          <label>Operating Hours per Day</label>
+          <input type="number" id="hrs_day" value="8" min="1" max="16" class="input-alt-b" oninput="recalc()">
+          <span class="unit">Daily active equipment hours</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /tab-inputs -->
+
+  <!-- ══ TAB: RESULTS ══ -->
+  <div id="tab-results" class="tab-panel">
+
+    <div class="results-grid">
+      <div class="result-card alt-a">
+        <h3>Alt A — Prescribed Burn</h3>
+        <div class="big-num" id="res_C_A">—</div>
+        <div class="result-unit">µg/m³ PM2.5 at LSC</div>
+        <div class="status-pill" id="res_pill_A">—</div>
+        <div class="result-sub" id="res_pct_A">—</div>
+        <div class="naaqs-bar-wrap">
+          <div class="naaqs-bar-label">
+            <span>0</span><span>NAAQS 35 µg/m³</span><span id="res_bar_label_A">—</span>
+          </div>
+          <div class="naaqs-bar-track">
+            <div class="naaqs-bar-fill" id="bar_A" style="width:0%"></div>
+            <div class="naaqs-marker" style="left:calc(35/150*100%)"></div>
+          </div>
+        </div>
+      </div>
+      <div class="result-card alt-b">
+        <h3>Alt B — Mechanical Thinning</h3>
+        <div class="big-num" id="res_C_B">—</div>
+        <div class="result-unit">µg/m³ PM2.5 at LSC</div>
+        <div class="status-pill" id="res_pill_B">—</div>
+        <div class="result-sub" id="res_pct_B">—</div>
+        <div class="naaqs-bar-wrap">
+          <div class="naaqs-bar-label">
+            <span>0</span><span>NAAQS 35 µg/m³</span><span id="res_bar_label_B">—</span>
+          </div>
+          <div class="naaqs-bar-track">
+            <div class="naaqs-bar-fill" id="bar_B" style="width:0%"></div>
+            <div class="naaqs-marker" style="left:calc(35/150*100%)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Intermediate Calculations</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+        <div>
+          <div class="section-label" style="color:var(--burn)">Alt A — Prescribed Burn</div>
+          <table>
+            <tr><td>Total fuel consumed</td><td id="ic_fuel_A">—</td></tr>
+            <tr><td>Total PM2.5 emitted</td><td id="ic_total_A">—</td></tr>
+            <tr><td>Emission rate Q</td><td id="ic_Q_A">—</td></tr>
+            <tr><td>σy at 10 km</td><td id="ic_sy_A">—</td></tr>
+            <tr><td>σz at 10 km</td><td id="ic_sz_A">—</td></tr>
+          </table>
+        </div>
+        <div>
+          <div class="section-label" style="color:var(--mech)">Alt B — Mechanical Thinning</div>
+          <table>
+            <tr><td>Total PM2.5 emitted</td><td id="ic_total_B">—</td></tr>
+            <tr><td>Emission rate Q</td><td id="ic_Q_B">—</td></tr>
+            <tr><td>σy at 10 km</td><td id="ic_sy_B">—</td></tr>
+            <tr><td>σz at 10 km</td><td id="ic_sz_B">—</td></tr>
+            <tr><td>Reduction vs Alt A</td><td id="ic_red">—</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="rec-banner" class="rec-banner mech">
+      <h3 id="rec-title">—</h3>
+      <p id="rec-body">—</p>
+    </div>
+
+  </div><!-- /tab-results -->
+
+  <!-- ══ TAB: SENSITIVITY ══ -->
+  <div id="tab-sensitivity" class="tab-panel">
+    <div class="card">
+      <div class="card-title">PM2.5 Concentration vs. Distance from Source</div>
+      <table id="dist-table">
+        <thead>
+          <tr>
+            <th>Distance (m)</th>
+            <th>Alt A C (µg/m³)</th>
+            <th>Alt B C (µg/m³)</th>
+            <th>Reduction (µg/m³)</th>
+            <th>% Reduction</th>
+            <th>vs NAAQS (35)</th>
+          </tr>
+        </thead>
+        <tbody id="dist-tbody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">Concentration vs. Wind Speed — Alt A at LSC (x = 10 km)</div>
+      <table id="wind-table">
+        <thead>
+          <tr>
+            <th>Wind Speed (m/s)</th>
+            <th>Alt A C (µg/m³)</th>
+            <th>vs NAAQS</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="wind-tbody"></tbody>
+      </table>
+    </div>
+  </div><!-- /tab-sensitivity -->
+
+  <!-- ══ TAB: MCDA ══ -->
+  <div id="tab-mcda" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Multi-Criteria Decision Analysis Matrix</div>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:1rem;">
+        Scores 1–5 (5 = best). Weights editable below. Technical Effectiveness is quantitative from model output; remaining criteria are structured qualitative assessment.
+      </p>
+      <div class="mcda-grid" id="mcda-grid">
+        <div class="mcda-hdr">Criterion</div>
+        <div class="mcda-hdr">Weight</div>
+        <div class="mcda-hdr burn">Alt A Score × Wt</div>
+        <div class="mcda-hdr mech">Alt B Score × Wt</div>
+      </div>
+      <div id="mcda-rows"></div>
+      <div class="mcda-grid" style="margin-top:2px;">
+        <div class="mcda-cell mcda-total" style="grid-column:1/3">Total Weighted Score</div>
+        <div class="mcda-cell mcda-total burn" id="mcda-total-A" style="justify-content:center; font-size:1.2rem;">—</div>
+        <div class="mcda-cell mcda-total mech" id="mcda-total-B" style="justify-content:center; font-size:1.2rem;">—</div>
+      </div>
+    </div>
+    <div id="mcda-rec" class="rec-banner mech" style="margin-top:0;">
+      <h3 id="mcda-rec-title">—</h3>
+      <p id="mcda-rec-body">—</p>
+    </div>
+  </div><!-- /tab-mcda -->
+
+  <!-- ══ TAB: MODEL NOTES ══ -->
+  <div id="tab-model" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Gaussian Plume Model — Equations & Assumptions</div>
+      <div class="section-label">Ground-level centerline concentration</div>
+      <div class="formula-box">
+        C(x,0,0) = <span>Q</span> / (π · <span>u</span> · <span>σy</span> · <span>σz</span>) · exp(−<span>H²</span> / 2<span>σz²</span>) &nbsp;&nbsp;&nbsp;[µg/m³]
+      </div>
+      <div class="section-label">Pasquill-Gifford dispersion coefficients</div>
+      <div class="formula-box">
+        σy = a · x<sup>b</sup> &nbsp;&nbsp;&nbsp; σz = c · x<sup>d</sup>
+      </div>
+      <table style="margin-top:0.75rem;">
+        <thead><tr><th>Class</th><th>Conditions</th><th>a</th><th>b</th><th>c</th><th>d</th></tr></thead>
+        <tbody>
+          <tr><td>A</td><td>Very unstable</td><td>0.22</td><td>0.894</td><td>0.20</td><td>0.894</td></tr>
+          <tr class="lsc-row"><td>B</td><td>Unstable</td><td>0.16</td><td>0.894</td><td>0.12</td><td>0.894</td></tr>
+          <tr><td>C</td><td>Slightly unstable ★</td><td>0.11</td><td>0.894</td><td>0.08</td><td>0.894</td></tr>
+          <tr><td>D</td><td>Neutral</td><td>0.08</td><td>0.894</td><td>0.06</td><td>0.894</td></tr>
+          <tr><td>E</td><td>Slightly stable</td><td>0.06</td><td>0.894</td><td>0.03</td><td>0.894</td></tr>
+          <tr><td>F</td><td>Stable</td><td>0.04</td><td>0.894</td><td>0.016</td><td>0.894</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:0.78rem; color:var(--muted); margin-top:0.5rem;">★ Default selection. Class C appropriate for daytime prescribed burn window (sunlit, light wind).</p>
+
+      <div class="section-label" style="margin-top:1.5rem;">Key assumptions & limitations</div>
+      <ul style="font-size:0.85rem; color:var(--muted); padding-left:1.2rem; line-height:2;">
+        <li>Point-source approximation of area source centroid (conservative for near-field)</li>
+        <li>Steady-state, flat terrain — no terrain channeling in Soldier Canyon</li>
+        <li>Wind blows directly from source toward LSC (worst-case alignment)</li>
+        <li>Emission rate held constant over burn duration (actual rate varies)</li>
+        <li>No plume rise beyond effective height H (plume rise sub-model not included)</li>
+        <li>Alt B diesel exhaust modeled identically — emissions are orders of magnitude lower</li>
+        <li>Model valid for ~0.5–20 km downwind under PG class A–D</li>
+      </ul>
+
+      <div class="section-label" style="margin-top:1.5rem;">Emission factor sources</div>
+      <table>
+        <thead><tr><th>Source</th><th>EF (g/kg)</th><th>Reference</th></tr></thead>
+        <tbody>
+          <tr><td>Ponderosa pine prescribed burn</td><td>8.5</td><td>EPA AP-42 §13.1 (2020), Table 13.1-2</td></tr>
+          <tr><td>Diesel off-road equipment</td><td>0.15 g/L</td><td>EPA NONROAD, Tier 4 final</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div><!-- /tab-model -->
+
+</div><!-- /container -->
+
+<script>
+// ── Pasquill-Gifford coefficients ──
+const PG = {
+  A: {a:0.22, b:0.894, c:0.20, d:0.894},
+  B: {a:0.16, b:0.894, c:0.12, d:0.894},
+  C: {a:0.11, b:0.894, c:0.08, d:0.894},
+  D: {a:0.08, b:0.894, c:0.06, d:0.894},
+  E: {a:0.06, b:0.894, c:0.03, d:0.894},
+  F: {a:0.04, b:0.894, c:0.016, d:0.894},
+};
+
+function sigma(x, pg) {
+  return {
+    sy: pg.a * Math.pow(x, pg.b),
+    sz: pg.c * Math.pow(x, pg.d),
+  };
+}
+
+function gaussC(Q, u, sy, sz, H) {
+  if (u <= 0 || sy <= 0 || sz <= 0) return 0;
+  return (Q / (Math.PI * u * sy * sz)) * Math.exp(-0.5 * (H / sz) ** 2) * 1e6;
+}
+
+function fmt(v, dec=3) { return v.toFixed(dec); }
+function fmtBig(v) {
+  if (v >= 1e6) return (v/1e6).toFixed(2) + ' Mg';
+  if (v >= 1e3) return (v/1e3).toFixed(1) + ' kg';
+  return v.toFixed(1) + ' g';
+}
+
+// ── MCDA data ──
+const mcdaData = [
+  {crit: 'Technical Effectiveness\n(PM2.5 reduction at LSC)', w: 0.35, sA: 2, sB: 5,
+   noteA: 'High acute PM2.5 during burn event',
+   noteB: 'Near-zero combustion emissions'},
+  {crit: 'Cost & Practicality\n(implementation budget)', w: 0.25, sA: 4, sB: 2,
+   noteA: '~$200–500/ha prescribed burn',
+   noteB: '~$1,500–3,000/ha mechanical'},
+  {crit: 'Public Health & Safety\n(vulnerable populations at LSC)', w: 0.25, sA: 2, sB: 5,
+   noteA: 'Acute exposure risk; ~20,000 daily LSC visitors',
+   noteB: 'Negligible acute exposure'},
+  {crit: 'Environmental Considerations\n(carbon, soil, biodiversity)', w: 0.15, sA: 3, sB: 3,
+   noteA: 'Short-term C release; ecologically beneficial fire',
+   noteB: 'Soil disturbance; no fire ecology benefit'},
+];
+
+function buildMCDA() {
+  const cont = document.getElementById('mcda-rows');
+  cont.innerHTML = '';
+  let totA = 0, totB = 0;
+  mcdaData.forEach((row, i) => {
+    const wA = row.w * row.sA, wB = row.w * row.sB;
+    totA += wA; totB += wB;
+    const stars = n => Array(5).fill(0).map((_,j)=>
+      `<span class="star">${j<n?'★':'☆'}</span>`).join('');
+    cont.innerHTML += `
+      <div class="mcda-grid" style="margin-top:2px;">
+        <div class="mcda-cell crit" style="flex-direction:column; align-items:flex-start; gap:0.2rem;">
+          <span style="white-space:pre-line">${row.crit}</span>
+          <span style="font-size:0.7rem;font-weight:400;color:var(--muted)">Weight: ${(row.w*100).toFixed(0)}%</span>
+        </div>
+        <div class="mcda-cell" style="justify-content:center;">
+          <input type="number" value="${row.w}" min="0" max="1" step="0.05"
+            style="width:52px;font-size:0.75rem;padding:0.2rem 0.3rem;"
+            oninput="mcdaData[${i}].w=parseFloat(this.value)||0; buildMCDA();">
+        </div>
+        <div class="mcda-cell burn-score" style="flex-direction:column; align-items:center; gap:0.15rem;">
+          <div class="star-bar">${stars(row.sA)}</div>
+          <input type="number" value="${row.sA}" min="1" max="5" step="1"
+            style="width:44px;font-size:0.75rem;padding:0.2rem 0.3rem;text-align:center;"
+            oninput="mcdaData[${i}].sA=parseInt(this.value)||1; buildMCDA();">
+          <span style="font-size:0.75rem;font-weight:600;color:var(--burn)">${wA.toFixed(2)}</span>
+          <span style="font-size:0.65rem;color:var(--muted);text-align:center;">${row.noteA}</span>
+        </div>
+        <div class="mcda-cell mech-score" style="flex-direction:column; align-items:center; gap:0.15rem;">
+          <div class="star-bar">${stars(row.sB)}</div>
+          <input type="number" value="${row.sB}" min="1" max="5" step="1"
+            style="width:44px;font-size:0.75rem;padding:0.2rem 0.3rem;text-align:center;"
+            oninput="mcdaData[${i}].sB=parseInt(this.value)||1; buildMCDA();">
+          <span style="font-size:0.75rem;font-weight:600;color:var(--mech)">${wB.toFixed(2)}</span>
+          <span style="font-size:0.65rem;color:var(--muted);text-align:center;">${row.noteB}</span>
+        </div>
+      </div>`;
+  });
+  document.getElementById('mcda-total-A').textContent = totA.toFixed(2);
+  document.getElementById('mcda-total-B').textContent = totB.toFixed(2);
+  const winB = totB >= totA;
+  const rec = document.getElementById('mcda-rec');
+  rec.className = 'rec-banner ' + (winB ? 'mech' : 'burn');
+  document.getElementById('mcda-rec-title').textContent =
+    winB ? '✓ MCDA Recommendation: Alt B — Mechanical Thinning'
+         : '✓ MCDA Recommendation: Alt A — Prescribed Burn';
+  document.getElementById('mcda-rec-body').textContent =
+    winB ? `Mechanical thinning scores ${totB.toFixed(2)} vs ${totA.toFixed(2)} for prescribed burn. Despite higher cost, the near-zero PM2.5 emissions at the LSC and surrounding CSU campus represent a decisive public health advantage.`
+         : `Prescribed burn scores ${totA.toFixed(2)} vs ${totB.toFixed(2)}. Adjust weights or scores above to explore different priority frameworks.`;
+}
+
+function recalc() {
+  const x     = parseFloat(document.getElementById('x_dist').value) || 10000;
+  const u     = parseFloat(document.getElementById('wind_u').value) || 3;
+  const cls   = document.getElementById('stab_class').value;
+  const H_A   = parseFloat(document.getElementById('H_A').value) || 50;
+  const H_B   = parseFloat(document.getElementById('H_B').value) || 2;
+  const area  = parseFloat(document.getElementById('area').value) || 200;
+  const FL    = parseFloat(document.getElementById('fuel_load').value) || 20;
+  const EF_A  = parseFloat(document.getElementById('EF_A').value) || 8.5;
+  const CF    = parseFloat(document.getElementById('CF').value) || 0.85;
+  const bHrs  = parseFloat(document.getElementById('burn_hrs').value) || 8;
+  const n_eq  = parseFloat(document.getElementById('n_eq').value) || 3;
+  const d_u   = parseFloat(document.getElementById('d_u').value) || 20;
+  const EF_B  = parseFloat(document.getElementById('EF_B').value) || 0.15;
+  const t_d   = parseFloat(document.getElementById('treat_days').value) || 90;
+  const h_d   = parseFloat(document.getElementById('hrs_day').value) || 8;
+
+  const pg = PG[cls];
+
+  // Alt A
+  const fuel_Mg = area * FL * CF;
+  const total_g_A = fuel_Mg * 1000 * EF_A;
+  const dur_s_A   = bHrs * 3600;
+  const Q_A       = total_g_A / dur_s_A;
+  const {sy: sy_A, sz: sz_A} = sigma(x, pg);
+  const C_A = gaussC(Q_A, u, sy_A, sz_A, H_A);
+
+  // Alt B
+  const total_g_B = n_eq * d_u * EF_B * t_d * h_d;
+  const dur_s_B   = t_d * h_d * 3600;
+  const Q_B       = total_g_B / dur_s_B;
+  const {sy: sy_B, sz: sz_B} = sigma(x, pg);
+  const C_B = gaussC(Q_B, u, sy_B, sz_B, H_B);
+
+  // ── Results tab ──
+  function setResult(idC, idPill, idPct, idBar, idBarLabel, C, altColor) {
+    const el = document.getElementById(idC);
+    el.textContent = fmt(C);
+    const pct = C / 35 * 100;
+    el.className = 'big-num ' + (C > 35 ? 'danger' : C > 20 ? 'warn' : 'safe');
+    const pill = document.getElementById(idPill);
+    if (C > 35) {
+      pill.textContent = 'EXCEEDS NAAQS'; pill.className = 'status-pill pill-danger';
+    } else if (C > 20) {
+      pill.textContent = 'APPROACHING LIMIT'; pill.className = 'status-pill pill-warn';
+    } else {
+      pill.textContent = 'Within Standard'; pill.className = 'status-pill pill-safe';
+    }
+    document.getElementById(idPct).textContent = `${pct.toFixed(1)}% of 24-hr NAAQS limit`;
+    const barW = Math.min(pct / 150 * 100, 100);
+    const bar = document.getElementById(idBar);
+    bar.style.width = barW + '%';
+    bar.style.background = C > 35 ? '#C0392B' : C > 20 ? '#E8A020' : '#27AE60';
+    document.getElementById(idBarLabel).textContent = fmt(C) + ' µg/m³';
+  }
+
+  setResult('res_C_A','res_pill_A','res_pct_A','bar_A','res_bar_label_A', C_A);
+  setResult('res_C_B','res_pill_B','res_pct_B','bar_B','res_bar_label_B', C_B);
+
+  document.getElementById('ic_fuel_A').textContent = fmt(fuel_Mg, 1) + ' Mg';
+  document.getElementById('ic_total_A').textContent = fmtBig(total_g_A);
+  document.getElementById('ic_Q_A').textContent = fmt(Q_A, 4) + ' g/s';
+  document.getElementById('ic_sy_A').textContent = fmt(sy_A, 1) + ' m';
+  document.getElementById('ic_sz_A').textContent = fmt(sz_A, 1) + ' m';
+  document.getElementById('ic_total_B').textContent = fmtBig(total_g_B);
+  document.getElementById('ic_Q_B').textContent = fmt(Q_B, 6) + ' g/s';
+  document.getElementById('ic_sy_B').textContent = fmt(sy_B, 1) + ' m';
+  document.getElementById('ic_sz_B').textContent = fmt(sz_B, 1) + ' m';
+  const red = C_A > 0 ? (C_A - C_B) / C_A * 100 : 0;
+  document.getElementById('ic_red').textContent = red.toFixed(1) + '%';
+
+  // Recommendation
+  const banEl = document.getElementById('rec-banner');
+  if (C_A > C_B) {
+    banEl.className = 'rec-banner mech';
+    document.getElementById('rec-title').textContent = '✓ Alt B (Mechanical Thinning) produces lower PM2.5 at LSC';
+    document.getElementById('rec-body').textContent =
+      `Alt A generates ${fmt(C_A)} µg/m³ vs Alt B's ${fmt(C_B)} µg/m³ — a ${red.toFixed(0)}% reduction. ` +
+      (C_A > 35 ? 'Alt A EXCEEDS the EPA 24-hr NAAQS standard. ' : '') +
+      'Mechanical thinning eliminates the combustion emission source entirely.';
+  } else {
+    banEl.className = 'rec-banner burn';
+    document.getElementById('rec-title').textContent = '↺ Check inputs — Alt A appears lower than expected';
+    document.getElementById('rec-body').textContent = 'Verify emission parameters. Under typical conditions, Alt A should produce significantly higher PM2.5 than Alt B.';
+  }
+
+  // ── Sensitivity tab ──
+  const distances = [500, 1000, 2000, 3000, 5000, 7500, 10000, 15000, 20000];
+  let tbody = '';
+  distances.forEach(d => {
+    const {sy: syA, sz: szA} = sigma(d, pg);
+    const {sy: syB, sz: szB} = sigma(d, pg);
+    const cA = gaussC(Q_A, u, syA, szA, H_A);
+    const cB = gaussC(Q_B, u, syB, szB, H_B);
+    const diff = cA - cB;
+    const pctR = cA > 0 ? (diff/cA*100) : 0;
+    const isLSC = d === 10000;
+    const rowCls = isLSC ? 'class="lsc-row"' : '';
+    const lscLabel = isLSC ? ' ← LSC' : '';
+    const cAcls = cA > 35 ? 'exceed-cell' : 'safe-cell';
+    tbody += `<tr ${rowCls}>
+      <td>${d.toLocaleString()} m${lscLabel}</td>
+      <td class="${cAcls}">${fmt(cA)}</td>
+      <td class="safe-cell">${fmt(cB)}</td>
+      <td>${fmt(diff)}</td>
+      <td>${pctR.toFixed(1)}%</td>
+      <td class="${cA>35||cB>35?'exceed-cell':'safe-cell'}">${cA>35?'A EXCEEDS':cB>35?'B EXCEEDS':'Both OK'}</td>
+    </tr>`;
+  });
+  document.getElementById('dist-tbody').innerHTML = tbody;
+
+  // Wind sensitivity
+  const winds = [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 7.0, 10.0];
+  let wbody = '';
+  winds.forEach(ws => {
+    const {sy: syW, sz: szW} = sigma(x, pg);
+    const cW = gaussC(Q_A, ws, syW, szW, H_A);
+    const exceeds = cW > 35;
+    wbody += `<tr ${ws === u ? 'class="lsc-row"' : ''}>
+      <td>${ws} m/s${ws===u?' ← current':''}</td>
+      <td class="${exceeds?'exceed-cell':'safe-cell'}">${fmt(cW)}</td>
+      <td>${(cW/35*100).toFixed(1)}%</td>
+      <td class="${exceeds?'exceed-cell':'safe-cell'}">${exceeds?'EXCEEDS NAAQS':'Within standard'}</td>
+    </tr>`;
+  });
+  document.getElementById('wind-tbody').innerHTML = wbody;
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// Init
+buildMCDA();
+recalc();
+</script>
+</body>
+</html>
